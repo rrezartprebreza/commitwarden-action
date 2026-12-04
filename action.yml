@@ -1,5 +1,5 @@
 name: commitwarden secret scan
-description: Find leaked API keys, tokens and passwords in your repository and its history. Annotates pull requests; never prints a secret in full.
+description: Find leaked API keys, tokens and passwords in your repo and its git history. Annotates PRs; never prints a full secret.
 author: Rrezart Prebreza
 
 branding:
