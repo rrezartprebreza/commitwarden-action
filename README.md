@@ -1,4 +1,15 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rrezartprebreza/commitwarden/main/docs/logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/rrezartprebreza/commitwarden/main/docs/logo-light.svg" alt="commitwarden" width="360">
+  </picture>
+</p>
+
 # commitwarden secret scan
+
+[![Marketplace](https://img.shields.io/badge/GitHub%20Marketplace-commitwarden%20secret%20scan-2ea043?logo=github)](https://github.com/marketplace/actions/commitwarden-secret-scan)
+[![Release](https://img.shields.io/github/v/release/rrezartprebreza/commitwarden-action)](https://github.com/rrezartprebreza/commitwarden-action/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 A GitHub Action that finds leaked API keys, tokens and passwords in your repository, and
 fails the build before they spread. It runs [commitwarden](https://github.com/rrezartprebreza/commitwarden):
