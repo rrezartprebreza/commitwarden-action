@@ -1,0 +1,92 @@
+name: commitwarden secret scan
+description: Find leaked API keys, tokens and passwords in your repository and its history. Annotates pull requests; never prints a secret in full.
+author: Rrezart Prebreza
+
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  mode:
+    description: "What to scan: `all` (every file in the checkout), `history` (every commit; needs `fetch-depth: 0`) or `staged`."
+    default: all
+  baseline:
+    description: Path to a baseline file of accepted fingerprints (from `commitwarden --json`).
+    default: ""
+  no-entropy:
+    description: "`true` to skip the entropy-based rules (generic assignments, bearer tokens) and keep exact provider formats only."
+    default: "false"
+  max-commits:
+    description: "With `mode: history`, only scan the newest N commits."
+    default: ""
+  fail-on-findings:
+    description: "`false` to report findings without failing the job (useful while adopting a baseline)."
+    default: "true"
+  version:
+    description: commitwarden version to install from PyPI, or `latest`.
+    default: "0.1.1"
+  python-version:
+    description: Python version used to run commitwarden.
+    default: "3.12"
+  working-directory:
+    description: Directory of the git repository to scan.
+    default: "."
+
+outputs:
+  findings:
+    description: Number of secrets found (after the baseline).
+    value: ${{ steps.scan.outputs.findings }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install commitwarden
+      shell: bash
+      env:
+        CW_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        if [ "$CW_VERSION" = "latest" ]; then
+          spec="commitwarden"
+        elif [[ "$CW_VERSION" =~ ^[0-9]+(\.[0-9]+)*([a-z]+[0-9]*)?$ ]]; then
+          spec="commitwarden==$CW_VERSION"
+        else
+          echo "::error title=commitwarden::'version' must be a version like 0.1.1 or 'latest', got '$CW_VERSION'"
+          exit 2
+        fi
+        python -m venv "$RUNNER_TEMP/commitwarden-venv"
+        "$RUNNER_TEMP/commitwarden-venv/bin/python" -m pip install --quiet --disable-pip-version-check "$spec"
+        "$RUNNER_TEMP/commitwarden-venv/bin/commitwarden" --version
+
+    - name: Scan for secrets
+      id: scan
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CW_MODE: ${{ inputs.mode }}
+        CW_BASELINE: ${{ inputs.baseline }}
+        CW_NO_ENTROPY: ${{ inputs.no-entropy }}
+        CW_MAX_COMMITS: ${{ inputs.max-commits }}
+        CW_FAIL: ${{ inputs.fail-on-findings }}
+      run: |
+        set -uo pipefail
+        bin="$RUNNER_TEMP/commitwarden-venv/bin"
+        args=()
+        case "$CW_MODE" in
+          all|history|staged) args+=("--$CW_MODE") ;;
+          *) echo "::error title=commitwarden::'mode' must be all, history or staged, got '$CW_MODE'"; exit 2 ;;
+        esac
+        if [ "$CW_MODE" = "history" ] && [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
+          echo "::warning title=commitwarden::This is a shallow clone, so history scanning only sees the fetched commits. Set 'fetch-depth: 0' on actions/checkout."
+        fi
+        [ -n "$CW_BASELINE" ] && args+=(--baseline "$CW_BASELINE")
+        [ "$CW_NO_ENTROPY" = "true" ] && args+=(--no-entropy)
+        [ -n "$CW_MAX_COMMITS" ] && args+=(--max-commits "$CW_MAX_COMMITS")
+        out="$RUNNER_TEMP/commitwarden.json"
+        "$bin/commitwarden" "${args[@]}" --json > "$out"
+        code=$?
+        "$bin/python" "$GITHUB_ACTION_PATH/report.py" "$out" "$code" "$CW_FAIL"
