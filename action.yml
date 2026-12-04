@@ -87,6 +87,8 @@ runs:
         [ "$CW_NO_ENTROPY" = "true" ] && args+=(--no-entropy)
         [ -n "$CW_MAX_COMMITS" ] && args+=(--max-commits "$CW_MAX_COMMITS")
         out="$RUNNER_TEMP/commitwarden.json"
-        "$bin/commitwarden" "${args[@]}" --json > "$out"
-        code=$?
+        # GitHub runs bash with -e: capture the exit code (1 = findings) instead of letting
+        # it end the step before the report is written.
+        code=0
+        "$bin/commitwarden" "${args[@]}" --json > "$out" || code=$?
         "$bin/python" "$GITHUB_ACTION_PATH/report.py" "$out" "$code" "$CW_FAIL"
